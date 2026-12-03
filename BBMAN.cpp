@@ -54,7 +54,7 @@ struct jogador{
 struct bomba{
     int linha;
     int coluna;
-    int dano;
+    int dono;
     int alcance;
 
     long long instanteColocacao;
@@ -204,4 +204,186 @@ char traduzirCelula(int valor){
         case 4: return '2';
         default: return '?';
     }
+}
+
+template <typename T>
+bool lerCelulas(ifstream& arq, mapa& mapa, string& erro){ //função para ler as celulas, faz verificações
+    int qntJogador1 = 0;
+    int qntJogador2 = 0;
+
+    string linha;
+    for (int i = 0; i < mapa.linhas; i++){
+        if(!getline(arq, linha)) {
+            erro = "Quantidade de linhas insuficiente.";
+            return false;
+        }
+        if(!linha.empty() and linha.back() == '\r'){
+            linha.pop_back();
+        }
+        if(sizeoff(T) == sizeof(char) && linha.size() != mapa.colunas){
+            erro = "Quantidade de colunas incorretas.";
+            return false;
+        }
+        istringstream leitura(linha);
+        
+        for(int j = 0; j < mapa.colunas; j++){
+            T valor;
+
+            if(!(leitura >> valor)){
+                erro = "Valor ausente ou invalido.";
+                return false;
+            }
+            char celula = traduzirCelula(valor);
+
+            if(celula == '?'){
+                erro = "Simbolo ou numero invalido.";
+                return false;
+            }
+            if (celula == '1'){
+                qntJogodor1++;
+
+                mapa.linhaInicial1 = i;
+                mapa.colunaInicial1 = j;
+
+                celula = '.';
+            }
+            mapa.celulas[i][j] = celula;
+        }
+        char extra;
+        if(leitura >> extra){
+            erro = "Quantidade de valores superior ao esperado.";
+            return false;
+        }
+    }
+    if(qntJogador1 != 1 or qntJogador2 != 1){
+        erro = "O mapa deve possuir exatamente dois jogadores, um de cada tipo.";
+        return false;
+    }
+    return true;
+}
+
+bool carregarMapa(string nomeArquivo, mapa& mapa, string& erro){ //funçao de carregar o mapa
+    ifstream arq(nomeArquivo);
+
+    if(!arq.is_open()){
+        erro = "Arquivo nao encontrado.";
+        return false;
+    }
+    int linhas, colunas;
+    char formato;
+    string linha;
+    string titulo;
+
+    if(!getline(arq, linha)){
+        erro = "Cabecalho ausente.";
+        return false;
+    }
+    istringstream cabecalho(linha);
+
+    if (!(cabecalho >> linhas >> colunas >> formato)){
+        erro = "Cabecalho invalido.";
+        return false;
+    }
+    char extra;
+
+    if(cabecalho >> extra){
+        erro = "Cabecalho possui valores extras.";
+        return false;
+    }
+    if (linhas < 5 || colunas < 5) {
+        erro = "Dimensoes inferiores a 5.";
+        return false;
+    }
+
+    if (formato != 'C' && formato != 'N') {
+        erro = "Formato invalido.";
+        return false;
+    }
+
+    if (!getline(arq, titulo) ||
+        titulo.find_first_not_of(" \t\r") == string::npos) {
+
+        erro = "Titulo ausente.";
+        return false;
+    }
+
+    liberarMapa(mapa);
+
+    mapa.titulo = titulo;
+
+    alocarMapa(mapa, linhas, colunas);
+
+    bool valido;
+
+    if (formato == 'C') {
+        valido = lerCelulas<char>(arq, mapa, erro);
+    }
+    else {
+        valido = lerCelulas<int>(arq, mapa, erro);
+    }
+
+    if (!valido) {
+        liberarMapa(mapa);
+        return false;
+    }
+
+    erro = "";
+
+    return true;
+}
+
+int descobrirMapa(){
+    int quantidade = 0;
+
+    while(true){
+        string nomeArquivo = "mapa" + to_string(quantidade + 1) + ".txt";
+        ifstream arq(nomeArquivo);
+        
+        if(!arq.is_open()){
+            break;
+        }
+        arq.close();
+        quantidade++;
+    }
+    return quantidade;
+}
+
+int main() {
+
+    mapa mapa{};
+    string erro;
+
+    cout << "Quantidade de mapas: "
+         << descobrirMapas() << endl;
+
+    if (carregarMapa("mapa1.txt", mapa, erro)) {
+        cout << "\nTitulo: " << mapa.titulo << endl;
+        cout << "Linhas: " << mapa.linhas << endl;
+        cout << "Colunas: " << mapa.colunas << endl;
+
+        cout << endl;
+
+        for (int i = 0; i < mapa.linhas; i++) {
+            for (int j = 0; j < mapa.colunas; j++) {
+                if (i == mapa.linhaInicial1 &&
+                    j == mapa.colunaInicial1) {
+                    cout << '1';
+                }
+
+                else if (i == mapa.linhaInicial2 &&
+                         j == mapa.colunaInicial2) {
+                    cout << '2';
+                }
+                else {
+                    cout << mapa.celulas[i][j];
+                }
+            }
+            cout << endl;
+        }
+        liberarMapa(mapa);
+    }
+    else {
+        cout << "Erro: " << erro << endl;
+    }
+    return 0;
 }
